@@ -128,6 +128,12 @@ export const unpickedSettingsDefault = picker(UNPICKED, true)
 /** The same chat after picking Neon: the shown level stays as its pick, and runs. */
 export const pickedFromSettings = picker(picked(UNPICKED, true, 'model', 'gemini-4-neon'), true)
 
+/** A picked model without the settings level: agy rounds Medium down to Flash's Low, so that is pinned. */
+export const pickedWithoutSettingsLevel = picker(
+  picked(UNPICKED, true, 'model', 'gemini-3.8-flash'),
+  true
+)
+
 /** An idle chat that picked Neon and ran at Medium resumes there. */
 export const restingAfterRun = picker(
   {
