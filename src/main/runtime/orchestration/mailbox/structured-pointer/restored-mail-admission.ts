@@ -57,7 +57,12 @@ export async function wakeStructuredMailQueue(
     const { journal } = await host.conversation(sessionId)
     const fence = host.deps.store.getConversation(sessionId)?.currentFence
     if (fence !== undefined) {
-      await liftStructuredQueueRestartHold(journal, fence)
+      // With "Resume work after a restart" off, only other agents' mail goes on its own.
+      await liftStructuredQueueRestartHold(
+        journal,
+        fence,
+        host.deps.resumeWorkOnRestart?.() === true ? { automatic: true } : { onlyUnattended: true }
+      )
     }
     await host.wakeQueuedMessages.andDeliver(sessionId)
   } catch (error) {

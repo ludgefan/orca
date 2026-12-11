@@ -21,6 +21,7 @@ import {
 } from './connector-replies/journal-connector-replies-read'
 import { prepareOversizedStoredOutputRow } from './journal-stored-output-oversized'
 import { readJournalSqlUsageLimitChats } from './journal-sql-usage-limit-lookup'
+import { readJournalDomainRestartReleaseCandidates } from './journal-domain-restart-release'
 import type {
   JournalSqlDatabaseRead,
   JournalSqlDatabaseReadResult
@@ -232,6 +233,11 @@ function read(
       return {
         kind: 'usage-limit-chats',
         sessionIds: readJournalSqlUsageLimitChats(db, operation.sessionIds)
+      }
+    case 'restart-release-candidates':
+      return {
+        kind: 'restart-release-candidates',
+        sessionIds: readJournalDomainRestartReleaseCandidates(db, operation.now)
       }
   }
 }
