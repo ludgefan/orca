@@ -6,7 +6,10 @@ import {
   applyStructuredAgentSessionOptions,
   createStructuredAgentSessionOptionState
 } from '../../../../../../../shared/agent-session/options/structured-agent-session-options'
-import { structuredAgentSessionShownSnapshot } from '../../../../../../../shared/agent-session/options/view/structured-agent-session-option-view'
+import {
+  structuredAgentSessionCarriedEffort,
+  structuredAgentSessionShownSnapshot
+} from '../../../../../../../shared/agent-session/options/view/structured-agent-session-option-view'
 import type { AgentSessionOptionsResult } from '../../../../../../../shared/agent-session/options/protocol/agent-session-options-result'
 
 type Current = AgentSessionOptionsResult['current']
@@ -48,24 +51,32 @@ function optionState(current: Current, newLaunch: boolean) {
   )
 }
 
-/** A pick as the host answers it: a model-only pick saves no level, and the resume cursor's level
- *  is shown only while the chat stays on the model it ran. */
-function picked(current: Current, id: string, value: string): Current {
+/** A pick as the host answers it: a model-only pick saves no level, the resume cursor's level is
+ *  shown only while the chat stays on the model it ran, and an unstarted chat's model pick pins
+ *  the level agy would carry, as the write owner does. */
+function picked(current: Current, newLaunch: boolean, id: string, value: string): Current {
   const model = id === 'model' ? value : current.model
   const cursorLevel = id !== 'effort' && current.defaulted?.includes('effort') === true
+  const carried =
+    id === 'model'
+      ? structuredAgentSessionCarriedEffort(optionState(current, newLaunch), value)
+      : undefined
   const kept =
-    id === 'effort' ? value : cursorLevel && model !== current.model ? undefined : current.effort
+    id === 'effort'
+      ? value
+      : (carried ?? (cursorLevel && model !== current.model ? undefined : current.effort))
   // The host answers a level only under a model that lists it.
   const effort = MODELS.find((row) => row.id === model)?.efforts.some((e) => e.value === kept)
     ? kept
     : undefined
   const { effort: _dropped, ...rest } = current
-  const saved = effort !== undefined && !cursorLevel
+  const shownOnly = carried === undefined && cursorLevel
+  const saved = effort !== undefined && !shownOnly
   return {
     ...rest,
     [id]: value,
     ...(effort ? { effort } : {}),
-    defaulted: effort !== undefined && cursorLevel ? ['effort'] : [],
+    defaulted: effort !== undefined && shownOnly ? ['effort'] : [],
     acceptedInputSources: { model: 'saved', ...(saved ? { effort: 'saved' } : {}) }
   }
 }
@@ -76,7 +87,7 @@ function Picker({ start, newLaunch }: { start: Current; newLaunch: boolean }) {
   const [current, setCurrent] = useState(start)
   const snapshot = structuredAgentSessionShownSnapshot(optionState(current, newLaunch))
   const pick = async (id: string, value: unknown) => {
-    const next = picked(current, id, String(value))
+    const next = picked(current, newLaunch, id, String(value))
     setCurrent(next)
     return { snapshot: structuredAgentSessionShownSnapshot(optionState(next, newLaunch)) }
   }
@@ -114,6 +125,9 @@ const UNPICKED: Current = { model: 'gemini-4-carbon', defaulted: ['model'] }
 /** A new chat with no model picked starts on the settings' model and level. */
 export const unpickedSettingsDefault = picker(UNPICKED, true)
 
+/** The same chat after picking Neon: the shown level stays as its pick, and runs. */
+export const pickedFromSettings = picker(picked(UNPICKED, true, 'model', 'gemini-4-neon'), true)
+
 /** An idle chat that picked Neon and ran at Medium resumes there. */
 export const restingAfterRun = picker(
   {
@@ -125,7 +139,7 @@ export const restingAfterRun = picker(
   false
 )
 
-/** A picked model that has not started yet: agy chooses the level when it opens. */
+/** A model picked before this change, with no level: agy chooses it when it opens. */
 export const pickedNotStarted = picker(
   { model: 'gemini-4-neon', defaulted: [], acceptedInputSources: { model: 'saved' } },
   true
